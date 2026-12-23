@@ -4,12 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#181411" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Desk Duel" />
-  <title>Desk Duel — Pen Fight</title>
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Desk — Pen Fight</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -63,13 +62,13 @@
       max-width: 1120px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 1fr auto 1fr auto;
+      grid-template-columns: 1fr auto 1fr auto auto;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 4px 10px;
+      padding: 4px 8px;
       flex-shrink: 0;
     }
 
@@ -98,7 +97,7 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -117,15 +116,15 @@
     .pts {
       font-family: 'Space Grotesk', sans-serif;
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       color: var(--gold);
       white-space: nowrap;
     }
 
     .turn-chip {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 0.74rem;
-      padding: 3px 10px;
+      font-size: 0.72rem;
+      padding: 3px 9px;
       border-radius: 999px;
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -134,12 +133,12 @@
 
     button {
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--ink);
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 4px 9px;
+      padding: 4px 8px;
       min-height: 28px;
       cursor: pointer;
       touch-action: manipulation;
@@ -260,6 +259,21 @@
       min-height: 34px;
       -webkit-user-select: text;
       user-select: text;
+    }
+
+    .install-tip {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--ink);
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: none;
+    }
+
+    .install-tip.show {
+      display: block;
     }
 
     .modal-actions {
@@ -392,6 +406,7 @@
         </div>
       </div>
 
+      <button id="hudInstallBtn" class="install-btn" type="button">Install</button>
       <button id="pauseBtn" type="button">Pause</button>
     </div>
 
@@ -457,8 +472,10 @@
         </label>
       </div>
 
+      <div id="installTipBox" class="install-tip"></div>
+
       <div class="modal-actions">
-        <button id="installBtn" class="install-btn" type="button" hidden>Install App</button>
+        <button id="modalInstallBtn" class="install-btn" type="button">Install App</button>
         <div class="action-right">
           <button id="newMatchBtn" class="primary" type="button">New Match</button>
         </div>
@@ -472,38 +489,224 @@
   </div>
 
   <script>
-    // --- PWA Install & Service Worker Registration ---
-    (function registerPWA() {
-      let deferredInstallPrompt = null;
-      const installBtn = document.getElementById('installBtn');
+    // --- Self-Contained Single-File PWA (PNG Raster Icons + Screenshots + Valid start_url + SW) ---
+    (function initSingleFilePWA() {
+      const hudInstallBtn = document.getElementById('hudInstallBtn');
+      const modalInstallBtn = document.getElementById('modalInstallBtn');
+      const installTipBox = document.getElementById('installTipBox');
 
-      window.addEventListener('beforeinstallprompt', (event) => {
-        event.preventDefault();
-        deferredInstallPrompt = event;
-        installBtn.hidden = false;
-      });
+      function renderSquarePngIcon(size) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const g = c.getContext('2d');
+        const s = size / 192;
 
-      installBtn.addEventListener('click', async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        installBtn.hidden = true;
+        g.fillStyle = '#1c1815';
+        g.fillRect(0, 0, size, size);
+
+        g.fillStyle = '#be8754';
+        g.strokeStyle = '#573317';
+        g.lineWidth = 6 * s;
+        g.fillRect(20 * s, 52 * s, 152 * s, 88 * s);
+        g.strokeRect(20 * s, 52 * s, 152 * s, 88 * s);
+
+        g.save();
+        g.translate(96 * s, 96 * s);
+        g.rotate(-0.31);
+        g.fillStyle = '#3b82f6';
+        g.fillRect(-58 * s, -9 * s, 100 * s, 18 * s);
+        g.fillStyle = '#e2e8f0';
+        g.beginPath();
+        g.moveTo(42 * s, -8 * s);
+        g.lineTo(64 * s, 0);
+        g.lineTo(42 * s, 8 * s);
+        g.closePath();
+        g.fill();
+        g.restore();
+
+        return c.toDataURL('image/png');
+      }
+
+      function renderScreenshotPng(width, height, label) {
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        const g = c.getContext('2d');
+
+        g.fillStyle = '#120f0d';
+        g.fillRect(0, 0, width, height);
+
+        const padX = Math.round(width * 0.08);
+        const padY = Math.round(height * 0.14);
+        g.fillStyle = '#be8754';
+        g.strokeStyle = '#573317';
+        g.lineWidth = Math.max(4, Math.round(width * 0.006));
+        g.fillRect(padX, padY, width - padX * 2, height - padY * 2);
+        g.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
+
+        g.fillStyle = '#f6efe4';
+        g.font = `700 ${Math.max(18, Math.round(height * 0.06))}px sans-serif`;
+        g.textAlign = 'center';
+        g.fillText(label, width / 2, height / 2);
+
+        return c.toDataURL('image/png');
+      }
+
+      const icon192Url = renderSquarePngIcon(192);
+      const icon512Url = renderSquarePngIcon(512);
+      const wideShotUrl = renderScreenshotPng(1280, 720, 'Desk Duel — Wide Table');
+      const mobileShotUrl = renderScreenshotPng(844, 390, 'Desk Duel — Mobile Landscape');
+
+      const favicon = document.createElement('link');
+      favicon.rel = 'icon';
+      favicon.type = 'image/png';
+      favicon.href = icon192Url;
+      document.head.appendChild(favicon);
+
+      const appleIcon = document.createElement('link');
+      appleIcon.rel = 'apple-touch-icon';
+      appleIcon.href = icon192Url;
+      document.head.appendChild(appleIcon);
+
+      // Resolve an explicit, valid full start_url against the current page URL
+      let resolvedStartUrl = './';
+      let resolvedScope = './';
+      try {
+        resolvedStartUrl = new URL('./', window.location.href).href;
+        resolvedScope = new URL('./', window.location.href).href;
+      } catch (_) {}
+
+      const manifestObj = {
+        name: 'Desk Duel — Pen Fight',
+        short_name: 'Desk Duel',
+        description: 'Horizontal physics pen fight game with 3-point billiards flicks and 60% overhang rules.',
+        start_url: resolvedStartUrl,
+        scope: resolvedScope,
+        display: 'standalone',
+        orientation: 'landscape',
+        background_color: '#120f0d',
+        theme_color: '#1c1815',
+        icons: [
+          {
+            src: icon192Url,
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: icon512Url,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable'
+          }
+        ],
+        screenshots: [
+          {
+            src: wideShotUrl,
+            sizes: '1280x720',
+            type: 'image/png',
+            form_factor: 'wide',
+            label: 'Desk Duel horizontal table view'
+          },
+          {
+            src: mobileShotUrl,
+            sizes: '844x390',
+            type: 'image/png',
+            form_factor: 'narrow',
+            label: 'Desk Duel mobile landscape view'
+          }
+        ]
+      };
+
+      const manifestBlobUrl = URL.createObjectURL(
+        new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' })
+      );
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = manifestBlobUrl;
+      document.head.appendChild(manifestLink);
+
+      let deferredPrompt = null;
+
+      function isStandaloneMode() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      }
+
+      function refreshInstallButtons() {
+        const installed = isStandaloneMode();
+        hudInstallBtn.hidden = installed;
+        modalInstallBtn.hidden = installed;
+      }
+
+      function showManualInstallHelp() {
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        installTipBox.textContent = isIOS
+          ? 'On iPhone/iPad: tap Share (square with arrow) in your browser bar, then choose "Add to Home Screen".'
+          : 'If the browser did not show a pop-up prompt, open your browser menu (⋮ or Share) and select "Install app" or "Add to Home screen".';
+        installTipBox.classList.add('show');
+      }
+
+      async function handleInstallClick() {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          installTipBox.classList.remove('show');
+        } else {
+          showManualInstallHelp();
+        }
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installTipBox.classList.remove('show');
+        refreshInstallButtons();
       });
 
       window.addEventListener('appinstalled', () => {
-        deferredInstallPrompt = null;
-        installBtn.hidden = true;
+        deferredPrompt = null;
+        installTipBox.classList.remove('show');
+        refreshInstallButtons();
       });
 
-      const isSecureContextForSW =
-        location.protocol === 'https:' ||
-        location.hostname === 'localhost' ||
-        location.hostname === '127.0.0.1';
+      hudInstallBtn.addEventListener('click', handleInstallClick);
+      modalInstallBtn.addEventListener('click', handleInstallClick);
+      refreshInstallButtons();
 
-      if ('serviceWorker' in navigator && isSecureContextForSW) {
+      const canRegisterSW =
+        'serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+
+      if (canRegisterSW) {
+        const swCode = `
+          const CACHE_NAME = 'desk-duel-singlefile-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+            );
+            self.clients.claim();
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          navigator.serviceWorker.register(swUrl).catch(() => {});
         });
       }
     })();
