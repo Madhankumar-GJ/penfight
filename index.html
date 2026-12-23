@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#181411" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Desk Duel" />
+  <title>Desk - Pen Fight By Codekafe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.20.0/matter.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #120f0d;
+      --panel: #1c1815;
+      --panel-2: #27211d;
+      --ink: #f6efe4;
+      --muted: #b5a79a;
+      --accent: #e07a5f;
+      --gold: #fbbf24;
+      --p1: #3b82f6;
+      --p2: #f97316;
+      --border: rgba(246, 239, 228, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      background: radial-gradient(circle at 50% 0%, #2a221c, var(--bg) 75%);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      gap: 4px;
+    }
+
+    /* Ultra-clean play HUD */
+    .play-hud {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 10px;
+      flex-shrink: 0;
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      min-width: 0;
+    }
+
+    .score-pill.p1.active {
+      border-color: rgba(59, 130, 246, 0.85);
+      background: rgba(59, 130, 246, 0.14);
+    }
+
+    .score-pill.p2.active {
+      border-color: rgba(249, 115, 22, 0.85);
+      background: rgba(249, 115, 22, 0.14);
+    }
+
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .p1 .dot { background: var(--p1); }
+    .p2 .dot { background: var(--p2); }
+
+    .pts {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .turn-chip {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.74rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.76rem;
+      color: var(--ink);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      min-height: 28px;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: #332b26;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #14110f;
+      font-weight: 600;
+      border: none;
+    }
+
+    button.primary:hover {
+      background: #ea8b71;
+    }
+
+    button.install-btn {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    /* Maximized play stage */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      min-height: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #3c2d22;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.72);
+      background: #0c0907;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Pause / Settings modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(12, 10, 8, 0.84);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .modal-head h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.05rem;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    input.name-input, select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.82rem;
+      color: var(--ink);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      min-height: 34px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .action-right {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .credits-box {
+      font-size: 0.74rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .credits-box a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+
+    .credits-box a:hover {
+      text-decoration: underline;
+    }
+
+    /* End-of-point / match overlay inside stage */
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 12, 10, 0.86);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+      z-index: 10;
+    }
+
+    .stage-overlay.show {
+      display: flex;
+    }
+
+    .stage-overlay h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(1.25rem, 4vw, 1.8rem);
+    }
+
+    .stage-overlay p {
+      color: var(--muted);
+      font-size: 0.86rem;
+      max-width: 420px;
+    }
+
+    /* Rotate to horizontal prompt on portrait mobile */
+    .rotate-guard {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #120f0d;
+      color: var(--ink);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .rotate-icon {
+      width: 68px;
+      height: 44px;
+      border: 3px solid var(--gold);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.75rem;
+      color: var(--gold);
+    }
+
+    @media (max-width: 760px) and (orientation: portrait) {
+      .rotate-guard {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="rotate-guard">
+    <div class="rotate-icon">LANDSCAPE</div>
+    <h2>Rotate Your Device</h2>
+    <p style="color: var(--muted); max-width: 280px; font-size: 0.88rem;">
+      Turn your phone sideways for horizontal mode and full table play.
+    </p>
+  </div>
+
+  <div class="app">
+    <!-- Minimal HUD while playing -->
+    <div class="play-hud">
+      <div id="p1Card" class="score-pill p1 active">
+        <div class="who">
+          <span class="dot"></span>
+          <span id="p1HudName">Player 1</span>
+        </div>
+        <span id="p1Points" class="pts">0/3</span>
+      </div>
+
+      <div id="turnChip" class="turn-chip">P1 Turn</div>
+
+      <div id="p2Card" class="score-pill p2">
+        <span id="p2Points" class="pts">0/3</span>
+        <div class="who">
+          <span id="p2HudName">Player 2</span>
+          <span class="dot"></span>
+        </div>
+      </div>
+
+      <button id="pauseBtn" type="button">Pause</button>
+    </div>
+
+    <!-- Maximum-size table area -->
+    <div class="stage">
+      <canvas id="gameCanvas" width="1024" height="540"></canvas>
+      <div id="stageOverlay" class="stage-overlay">
+        <h2 id="overlayTitle">Point Scored!</h2>
+        <p id="overlayDesc">Opponent's pen went past 60% overhang.</p>
+        <button id="overlayBtn" class="primary" type="button">Next Round</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause & Settings Panel -->
+  <div id="pauseModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="pauseTitle">Game Paused — Settings</h2>
+        <button id="resumeBtn" class="primary" type="button">Resume</button>
+      </div>
+
+      <div class="settings-grid">
+        <label class="field">
+          <span>Player 1 Name</span>
+          <input id="p1NameInput" class="name-input" type="text" maxlength="14" value="Player 1" />
+        </label>
+        <label class="field">
+          <span>Player 2 / Bot Name</span>
+          <input id="p2NameInput" class="name-input" type="text" maxlength="14" value="Player 2" />
+        </label>
+        <label class="field">
+          <span>Mode</span>
+          <select id="modeSelect">
+            <option value="2p">2 Players (Pass &amp; Play)</option>
+            <option value="ai">1 Player vs Bot</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Flick Power</span>
+          <select id="powerSelect">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Target Points (1–10)</span>
+          <select id="targetSelect">
+            <option value="1">1 Point</option>
+            <option value="2">2 Points</option>
+            <option value="3" selected>3 Points</option>
+            <option value="4">4 Points</option>
+            <option value="5">5 Points</option>
+            <option value="6">6 Points</option>
+            <option value="7">7 Points</option>
+            <option value="8">8 Points</option>
+            <option value="9">9 Points</option>
+            <option value="10">10 Points</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Sound Effects</span>
+          <button id="soundBtn" type="button">Sound: On</button>
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button id="installBtn" class="install-btn" type="button" >Install pen fight</button>
+        <div class="action-right">
+          <button id="newMatchBtn" class="primary" type="button">New Match</button>
+        </div>
+      </div>
+
+      <div class="credits-box">
+        <span>Developer: <strong>Madhan kumar G</strong> · <strong>codekafe</strong></span>
+        <a href="https://www.codekafe.com" target="_blank" rel="noopener noreferrer">www.codekafe.com</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- PWA Setup ---
+    (function initPWA() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="38" fill="#1c1815"/><rect x="20" y="52" width="152" height="88" rx="12" fill="#be8754" stroke="#573317" stroke-width="6"/><g transform="translate(96,96) rotate(-18)"><rect x="-58" y="-9" width="100" height="18" rx="9" fill="#3b82f6"/><polygon points="42,-8 64,0 42,8" fill="#e2e8f0"/></g></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.type = 'image/svg+xml';
+      icon.href = iconUrl;
+      document.head.appendChild(icon);
+
+      const apple = document.createElement('link');
+      apple.rel = 'apple-touch-icon';
+      apple.href = iconUrl;
+      document.head.appendChild(apple);
+
+      const manifest = {
+        name: 'Desk Duel — Pen Fight',
+        short_name: 'Desk Duel',
+        start_url: './',
+        display: 'standalone',
+        orientation: 'landscape',
+        background_color: '#120f0d',
+        theme_color: '#1c1815',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      document.head.appendChild(manifestLink);
+
+      let promptEvent = null;
+      const installBtn = document.getElementById('installBtn');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        promptEvent = e;
+        installBtn.hidden = false;
+      });
+      installBtn.addEventListener('click', async () => {
+        if (!promptEvent) return;
+        promptEvent.prompt();
+        await promptEvent.userChoice;
+        promptEvent = null;
+        installBtn.hidden = true;
+      });
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        const sw = `
+          const CACHE = 'desk-duel-v4';
+          self.addEventListener('install', (e) => {
+            e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./']).catch(() => {})));
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+            self.clients.claim();
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              fetch(e.request).then((r) => {
+                const clone = r.clone();
+                caches.open(CACHE).then((c) => c.put(e.request, clone)).catch(() => {});
+                return r;
+              }).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: 'application/javascript' }))).catch(() => {});
+      }
+    })();
+
+    // --- Game Logic ---
+    const { Engine, Bodies, Body, World, Events } = Matter;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseModal = document.getElementById('pauseModal');
+    const resumeBtn = document.getElementById('resumeBtn');
+
+    const p1NameInput = document.getElementById('p1NameInput');
+    const p2NameInput = document.getElementById('p2NameInput');
+    const modeSelect = document.getElementById('modeSelect');
+    const powerSelect = document.getElementById('powerSelect');
+    const targetSelect = document.getElementById('targetSelect');
+    const soundBtn = document.getElementById('soundBtn');
+    const newMatchBtn = document.getElementById('newMatchBtn');
+
+    const p1Card = document.getElementById('p1Card');
+    const p2Card = document.getElementById('p2Card');
+    const p1HudName = document.getElementById('p1HudName');
+    const p2HudName = document.getElementById('p2HudName');
+    const p1PointsEl = document.getElementById('p1Points');
+    const p2PointsEl = document.getElementById('p2Points');
+    const turnChip = document.getElementById('turnChip');
+    const stageOverlay = document.getElementById('stageOverlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const overlayBtn = document.getElementById('overlayBtn');
+
+    // Expansive horizontal table inside 1024x540 canvas
+    const TABLE = { left: 72, right: 952, top: 44, bottom: 496 };
+    const PEN_LEN = 172;
+    const PEN_WID = 19;
+    const FALL_OVERHANG_RATIO = 0.60;
+
+    const POWER_PRESETS = {
+      low:    { baseForce: 0.058, exponent: 1.25, maxTorque: 0.045 },
+      medium: { baseForce: 0.100, exponent: 1.25, maxTorque: 0.060 },
+      high:   { baseForce: 0.152, exponent: 1.25, maxTorque: 0.075 }
+    };
+
+    const woodLines = Array.from({ length: 24 }, (_, i) => ({
+      y: TABLE.top + 14 + i * 18.2,
+      bend: (Math.random() - 0.5) * 9,
+      alpha: 0.08 + Math.random() * 0.07
+    }));
+
+    let soundOn = true;
+    let audioCtx = null;
+    let lastSoundTime = 0;
+
+    function playClack(power = 0.4) {
+      if (!soundOn || phase === 'match_end' || isPaused) return;
+      const nowMs = performance.now();
+      if (nowMs - lastSoundTime < 90) return;
+      lastSoundTime = nowMs;
+
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const p = Math.max(0.05, Math.min(1, power));
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(165 + p * 180, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.06);
+      gain.gain.setValueAtTime(0.03 + p * 0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+
+    let engine;
+    let pen1, pen2;
+    let p1Pts = 0;
+    let p2Pts = 0;
+    let currentTurn = 1;
+    let phase = 'aiming'; // 'aiming' | 'sliding' | 'falling' | 'point_end' | 'match_end'
+    let isPaused = false;
+    let roundId = 0;
+    let slideStartTime = 0;
+
+    let activePointerId = null;
+    let isPulling = false;
+    let selectedNodeIndex = null;
+    let pullStartPt = null;
+    let pullNowPt = null;
+    let fallingPen = null;
+    let fallProgress = 0;
+    let fallDir = { x: 0, y: 1 };
+    let aiTimer = null;
+
+    function getPlayerName(num) {
+      if (num === 1) return (p1NameInput.value || 'Player 1').trim();
+      if (modeSelect.value === 'ai') {
+        const custom = p2NameInput.value.trim();
+        return (!custom || custom === 'Player 2') ? 'Bot' : custom;
+      }
+      return (p2NameInput.value || 'Player 2').trim();
+    }
+
+    function getTargetPoints() {
+      return Number(targetSelect.value) || 3;
+    }
+
+    function getPowerConfig() {
+      return POWER_PRESETS[powerSelect.value] || POWER_PRESETS.medium;
+    }
+
+    function syncHud() {
+      const target = getTargetPoints();
+      p1HudName.textContent = getPlayerName(1);
+      p2HudName.textContent = getPlayerName(2);
+      p1PointsEl.textContent = `${p1Pts}/${target}`;
+      p2PointsEl.textContent = `${p2Pts}/${target}`;
+
+      p1Card.classList.toggle('active', currentTurn === 1 && phase !== 'match_end');
+      p2Card.classList.toggle('active', currentTurn === 2 && phase !== 'match_end');
+
+      if (isPaused) {
+        turnChip.textContent = 'Paused';
+      } else if (phase === 'aiming') {
+        turnChip.textContent = `${getPlayerName(currentTurn)}'s Turn`;
+      } else if (phase === 'sliding') {
+        turnChip.textContent = 'Sliding...';
+      } else if (phase === 'falling') {
+        turnChip.textContent = 'Falling!';
+      } else if (phase === 'match_end') {
+        turnChip.textContent = 'Match Over';
+      }
+    }
+
+    function setPaused(paused) {
+      if (phase === 'match_end' && paused) return;
+      isPaused = paused;
+      clearPull();
+      pauseModal.classList.toggle('show', isPaused);
+      syncHud();
+      if (!isPaused && phase === 'aiming') {
+        scheduleBotIfTurn();
+      } else if (isPaused) {
+        clearTimeout(aiTimer);
+      }
+    }
+
+    function getPenNodes(body) {
+      const cos = Math.cos(body.angle);
+      const sin = Math.sin(body.angle);
+      const half = PEN_LEN / 2 - 22;
+      const cx = body.position.x;
+      const cy = body.position.y;
+      return [
+        { x: cx - cos * half, y: cy - sin * half },
+        { x: cx,               y: cy },
+        { x: cx + cos * half, y: cy + sin * half }
+      ];
+    }
+
+    function makePen(x, y, angle, playerNum) {
+      const color = playerNum === 1 ? '#2563eb' : '#ea580c';
+      const dark = playerNum === 1 ? '#172554' : '#431407';
+      const highlight = playerNum === 1 ? '#93c5fd' : '#fdba74';
+      return Bodies.rectangle(x, y, PEN_LEN, PEN_WID, {
+        chamfer: { radius: 6 },
+        angle,
+        density: 0.0032,
+        friction: 0.08,
+        frictionAir: 0.026,
+        restitution: 0.5,
+        plugin: { playerNum, color, dark, highlight }
+      });
+    }
+
+    function clearPull() {
+      isPulling = false;
+      activePointerId = null;
+      selectedNodeIndex = null;
+      pullStartPt = null;
+      pullNowPt = null;
+    }
+
+    function setupBoard() {
+      clearTimeout(aiTimer);
+      clearPull();
+      fallingPen = null;
+      fallProgress = 0;
+      roundId += 1;
+
+      if (engine) World.clear(engine.world, false);
+      engine = Engine.create();
+      engine.gravity.x = 0;
+      engine.gravity.y = 0;
+
+      const midY = (TABLE.top + TABLE.bottom) / 2;
+      pen1 = makePen(TABLE.left + 235, midY, (Math.random() - 0.5) * 0.16, 1);
+      pen2 = makePen(TABLE.right - 235, midY, Math.PI + (Math.random() - 0.5) * 0.16, 2);
+
+      World.add(engine.world, [pen1, pen2]);
+
+      Events.on(engine, 'collisionStart', (event) => {
+        if (phase === 'match_end' || isPaused) return;
+        for (const pair of event.pairs) {
+          const speed = Math.hypot(
+            pair.bodyA.velocity.x - pair.bodyB.velocity.x,
+            pair.bodyA.velocity.y - pair.bodyB.velocity.y
+          );
+          if (speed > 1.0) playClack(Math.min(1, speed / 9));
+        }
+      });
+
+      phase = 'aiming';
+      stageOverlay.classList.remove('show');
+      syncHud();
+      if (!isPaused) scheduleBotIfTurn();
+    }
+
+    function resetMatch() {
+      p1Pts = 0;
+      p2Pts = 0;
+      currentTurn = 1;
+      phase = 'aiming';
+      setupBoard();
+    }
+
+    function flickFromNode(body, nodeIdx, pullDx, pullDy) {
+      if (phase !== 'aiming' || isPaused) return false;
+      const maxPull = 175;
+      const minPull = 10;
+      const dist = Math.hypot(pullDx, pullDy);
+      if (dist < minPull) return false;
+
+      const cfg = getPowerConfig();
+      const clamped = Math.min(maxPull, dist);
+      const pullRatio = clamped / maxPull;
+      const effectivePower = Math.pow(pullRatio, cfg.exponent);
+
+      const launchAngle = Math.atan2(pullDy, pullDx);
+      const forceMag = effectivePower * cfg.baseForce * body.mass;
+
+      const fx = Math.cos(launchAngle) * forceMag;
+      const fy = Math.sin(launchAngle) * forceMag;
+
+      const nodes = getPenNodes(body);
+      const node = nodes[nodeIdx] || nodes[1];
+      const rx = node.x - body.position.x;
+      const ry = node.y - body.position.y;
+      const rawTorque = (rx * fy - ry * fx) * 0.24;
+      const clampedTorque = Math.max(-cfg.maxTorque, Math.min(cfg.maxTorque, rawTorque));
+
+      Body.applyForce(body, body.position, { x: fx, y: fy });
+      Body.setAngularVelocity(body, Math.max(-0.08, Math.min(0.08, body.angularVelocity + clampedTorque)));
+
+      playClack(effectivePower);
+      slideStartTime = performance.now();
+      phase = 'sliding';
+      syncHud();
+      return true;
+    }
+
+    function scheduleBotIfTurn() {
+      clearTimeout(aiTimer);
+      if (isPaused || modeSelect.value !== 'ai' || currentTurn !== 2 || phase !== 'aiming') return;
+      const token = roundId;
+
+      aiTimer = setTimeout(() => {
+        if (isPaused || token !== roundId || phase !== 'aiming' || currentTurn !== 2) return;
+        const nodeIdx = Math.floor(Math.random() * 3);
+        const dx = pen1.position.x - pen2.position.x;
+        const dy = pen1.position.y - pen2.position.y;
+        const distToP1 = Math.hypot(dx, dy);
+        const aimAngle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.14;
+        const pullDist = Math.max(55, Math.min(145, distToP1 * 0.34 + (Math.random() - 0.5) * 24));
+        flickFromNode(pen2, nodeIdx, Math.cos(aimAngle) * pullDist, Math.sin(aimAngle) * pullDist);
+      }, 620);
+    }
+
+    function getOverhang(body) {
+      const cos = Math.cos(body.angle);
+      const sin = Math.sin(body.angle);
+      const samples = 25;
+      let outCount = 0;
+      let dx = 0;
+      let dy = 0;
+
+      for (let i = 0; i < samples; i++) {
+        const t = -PEN_LEN / 2 + (PEN_LEN * i) / (samples - 1);
+        const px = body.position.x + cos * t;
+        const py = body.position.y + sin * t;
+        let out = false;
+        if (px < TABLE.left) { out = true; dx -= 1; }
+        if (px > TABLE.right) { out = true; dx += 1; }
+        if (py < TABLE.top) { out = true; dy -= 1; }
+        if (py > TABLE.bottom) { out = true; dy += 1; }
+        if (out) outCount++;
+      }
+
+      const ratio = outCount / samples;
+      const len = Math.hypot(dx, dy) || 1;
+      return { ratio, dirX: dx / len, dirY: dy / len };
+    }
+
+    function awardPointForFallenPen(loserBody, ratio) {
+      if (phase === 'match_end') return;
+
+      const loserNum = loserBody.plugin.playerNum;
+      const winnerNum = loserNum === 1 ? 2 : 1;
+
+      if (winnerNum === 1) p1Pts += 1;
+      else p2Pts += 1;
+
+      const target = getTargetPoints();
+      const winnerName = getPlayerName(winnerNum);
+      const loserName = getPlayerName(loserNum);
+      const pct = Math.round(ratio * 100);
+
+      if (p1Pts >= target || p2Pts >= target) {
+        phase = 'match_end';
+        isPaused = false;
+        pauseModal.classList.remove('show');
+        clearTimeout(aiTimer);
+        clearPull();
+        syncHud();
+        overlayTitle.textContent = `${winnerName} Wins!`;
+        overlayDesc.textContent = `${loserName}'s pen went ${pct}% outside (>60%) and fell. \n \n Final: ${getPlayerName(1)} : ${p1Pts} – ${p2Pts} : ${getPlayerName(2)}.`;
+        overlayDesc.style.whiteSpace = "pre-line";
+        overlayBtn.textContent = 'Play Again';
+        stageOverlay.classList.add('show');
+        confetti({ particleCount: 75, spread: 65, origin: { y: 0.6 }, disableForReducedMotion: true });
+      } else {
+        phase = 'point_end';
+        clearTimeout(aiTimer);
+        clearPull();
+        syncHud();
+        overlayTitle.textContent = `+1 Point to ${winnerName}`;
+        overlayDesc.textContent = `${loserName}'s pen went ${pct}% outside (>60%) and fell.`;
+        overlayBtn.textContent = 'Next Round';
+        stageOverlay.classList.add('show');
+      }
+    }
+
+    function stepGameLogic() {
+      if (isPaused || phase === 'match_end' || phase === 'point_end') return;
+
+      const h1 = getOverhang(pen1);
+      const h2 = getOverhang(pen2);
+
+      if (phase === 'falling') {
+        fallProgress += 0.06;
+        if (fallProgress >= 1) {
+          const loser = fallingPen;
+          const info = loser === pen1 ? h1 : h2;
+          fallingPen = null;
+          awardPointForFallenPen(loser, info.ratio);
+        }
+        return;
+      }
+
+      const p1Over = h1.ratio > FALL_OVERHANG_RATIO;
+      const p2Over = h2.ratio > FALL_OVERHANG_RATIO;
+
+      if (p1Over || p2Over) {
+        let loser = null;
+        let info = null;
+        if (p1Over && p2Over) {
+          if (h1.ratio >= h2.ratio) { loser = pen1; info = h1; }
+          else { loser = pen2; info = h2; }
+        } else if (p2Over) {
+          loser = pen2;
+          info = h2;
+        } else {
+          loser = pen1;
+          info = h1;
+        }
+
+        clearPull();
+        fallingPen = loser;
+        fallProgress = 0;
+        fallDir = { x: info.dirX, y: info.dirY };
+        phase = 'falling';
+        playClack(0.35);
+        syncHud();
+        return;
+      }
+
+      if (phase === 'sliding') {
+        const s1 = Math.hypot(pen1.velocity.x, pen1.velocity.y) + Math.abs(pen1.angularVelocity) * 25;
+        const s2 = Math.hypot(pen2.velocity.x, pen2.velocity.y) + Math.abs(pen2.angularVelocity) * 25;
+        const timedOut = performance.now() - slideStartTime > 3200;
+
+        if ((s1 < 0.15 && s2 < 0.15) || timedOut) {
+          Body.setVelocity(pen1, { x: 0, y: 0 });
+          Body.setVelocity(pen2, { x: 0, y: 0 });
+          Body.setAngularVelocity(pen1, 0);
+          Body.setAngularVelocity(pen2, 0);
+          currentTurn = currentTurn === 1 ? 2 : 1;
+          phase = 'aiming';
+          syncHud();
+          scheduleBotIfTurn();
+        }
+      }
+    }
+
+    function toLogicalPt(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    function findNearestNode(penBody, pt) {
+      const nodes = getPenNodes(penBody);
+      let bestIdx = -1;
+      let bestDist = 50;
+      for (let i = 0; i < nodes.length; i++) {
+        const d = Math.hypot(pt.x - nodes[i].x, pt.y - nodes[i].y);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) {
+        const dx = pt.x - penBody.position.x;
+        const dy = pt.y - penBody.position.y;
+        const proj = dx * Math.cos(penBody.angle) + dy * Math.sin(penBody.angle);
+        const perp = Math.abs(-dx * Math.sin(penBody.angle) + dy * Math.cos(penBody.angle));
+        if (Math.abs(proj) <= PEN_LEN / 2 + 16 && perp <= 32) {
+          if (proj < -24) bestIdx = 0;
+          else if (proj > 24) bestIdx = 2;
+          else bestIdx = 1;
+        }
+      }
+      return bestIdx;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (isPaused || phase !== 'aiming') return;
+      if (modeSelect.value === 'ai' && currentTurn === 2) return;
+      if (isPulling) return;
+
+      const activePen = currentTurn === 1 ? pen1 : pen2;
+      const pt = toLogicalPt(e);
+      const idx = findNearestNode(activePen, pt);
+      if (idx === -1) return;
+
+      activePointerId = e.pointerId;
+      isPulling = true;
+      selectedNodeIndex = idx;
+      pullStartPt = pt;
+      pullNowPt = pt;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isPulling || e.pointerId !== activePointerId) return;
+      pullNowPt = toLogicalPt(e);
+    });
+
+    function finishPointer(e, fire) {
+      if (!isPulling || (e && e.pointerId !== undefined && e.pointerId !== activePointerId)) return;
+      if (activePointerId !== null) {
+        try { canvas.releasePointerCapture(activePointerId); } catch (_) {}
+      }
+      if (fire && pullStartPt && pullNowPt && selectedNodeIndex !== null) {
+        const activePen = currentTurn === 1 ? pen1 : pen2;
+        flickFromNode(activePen, selectedNodeIndex, pullStartPt.x - pullNowPt.x, pullStartPt.y - pullNowPt.y);
+      }
+      clearPull();
+    }
+
+    canvas.addEventListener('pointerup', (e) => finishPointer(e, true));
+    canvas.addEventListener('pointercancel', (e) => finishPointer(e, false));
+    canvas.addEventListener('lostpointercapture', () => clearPull());
+
+    function drawTable() {
+      ctx.fillStyle = '#0c0907';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#3a2312';
+      ctx.fillRect(TABLE.left - 3, TABLE.bottom, TABLE.right - TABLE.left + 6, 16);
+
+      const grad = ctx.createLinearGradient(0, TABLE.top, 0, TABLE.bottom);
+      grad.addColorStop(0, '#cf9b68');
+      grad.addColorStop(0.5, '#be8754');
+      grad.addColorStop(1, '#a36e3e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(TABLE.left, TABLE.top, TABLE.right - TABLE.left, TABLE.bottom - TABLE.top);
+
+      for (const l of woodLines) {
+        ctx.strokeStyle = `rgba(62, 34, 12, ${l.alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(TABLE.left, l.y);
+        ctx.quadraticCurveTo((TABLE.left + TABLE.right) / 2, l.y + l.bend, TABLE.right, l.y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo((TABLE.left + TABLE.right) / 2, TABLE.top + 8);
+      ctx.lineTo((TABLE.left + TABLE.right) / 2, TABLE.bottom - 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#573317';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(TABLE.left, TABLE.top, TABLE.right - TABLE.left, TABLE.bottom - TABLE.top);
+    }
+
+    function drawPen(body, isActive) {
+      const { color, dark, highlight } = body.plugin;
+      const halfL = PEN_LEN / 2;
+      const halfW = PEN_WID / 2;
+
+      let x = body.position.x;
+      let y = body.position.y;
+      let scale = 1;
+      let alpha = 1;
+
+      if (fallingPen === body) {
+        scale = Math.max(0.3, 1 - fallProgress * 0.6);
+        alpha = Math.max(0, 1 - fallProgress);
+        x += fallDir.x * fallProgress * 46;
+        y += fallDir.y * fallProgress * 46 + fallProgress * 28;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.rotate(body.angle);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.roundRect(-halfL + 4, -halfW + 5, PEN_LEN + 6, PEN_WID, 6);
+      ctx.fill();
+
+      const cylGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+      cylGrad.addColorStop(0, highlight);
+      cylGrad.addColorStop(0.28, color);
+      cylGrad.addColorStop(0.85, color);
+      cylGrad.addColorStop(1, dark);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-halfL, -halfW + 1.5, 14, PEN_WID - 3, [5, 1, 1, 5]);
+      ctx.fill();
+
+      const barrelStart = -halfL + 14;
+      const gripStart = halfL - 56;
+      ctx.fillStyle = cylGrad;
+      ctx.fillRect(barrelStart, -halfW, gripStart - barrelStart, PEN_WID);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(gripStart - 2, -halfW, 3, PEN_WID);
+
+      ctx.fillStyle = dark;
+      ctx.fillRect(gripStart + 1, -halfW + 0.5, 32, PEN_WID - 1);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      for (let gx = gripStart + 4; gx < gripStart + 31; gx += 4) {
+        ctx.fillRect(gx, -halfW + 2, 1.5, PEN_WID - 4);
+      }
+
+      const coneStart = gripStart + 33;
+      const coneEnd = halfL - 2;
+      const coneGrad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+      coneGrad.addColorStop(0, '#f8fafc');
+      coneGrad.addColorStop(0.5, '#94a3b8');
+      coneGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(coneStart, -halfW + 1);
+      ctx.lineTo(coneEnd, -2.5);
+      ctx.lineTo(coneEnd, 2.5);
+      ctx.lineTo(coneStart, halfW - 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(coneEnd, -1.6);
+      ctx.lineTo(halfL + 8, 0);
+      ctx.lineTo(coneEnd, 1.6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.roundRect(-halfL + 16, -halfW - 2.5, 44, 3.2, 1.5);
+      ctx.fill();
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-halfL + 56, -halfW - 2.5, 4, 3.2);
+
+      ctx.restore();
+
+      if (isActive && !isPaused && phase === 'aiming') {
+        const nodes = getPenNodes(body);
+        nodes.forEach((n, i) => {
+          const picked = isPulling && selectedNodeIndex === i;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, picked ? 6.5 : 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = picked ? '#fbbf24' : 'rgba(255, 255, 255, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(18, 15, 13, 0.85)';
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+    }
+
+    function drawBilliardsAim() {
+      if (isPaused || !isPulling || !pullStartPt || !pullNowPt || phase !== 'aiming') return;
+      const dx = pullStartPt.x - pullNowPt.x;
+      const dy = pullStartPt.y - pullNowPt.y;
+      const maxPull = 175;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 10) return;
+
+      const cfg = getPowerConfig();
+      const pullRatio = Math.min(1, dist / maxPull);
+      const effectivePower = Math.pow(pullRatio, cfg.exponent);
+      const angle = Math.atan2(dy, dx);
+      const aimLen = 45 + effectivePower * 175;
+      const tipX = pullStartPt.x + Math.cos(angle) * aimLen;
+      const tipY = pullStartPt.y + Math.sin(angle) * aimLen;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pullStartPt.x, pullStartPt.y);
+      ctx.lineTo(pullNowPt.x, pullNowPt.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = effectivePower > 0.7 ? '#f97316' : '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(pullStartPt.x, pullStartPt.y);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(effectivePower * 100)}% (${powerSelect.value})`, pullNowPt.x, pullNowPt.y + 16);
+      ctx.restore();
+    }
+
+    function loop() {
+      if (!isPaused && (phase === 'aiming' || phase === 'sliding')) {
+        Engine.update(engine, 1000 / 120);
+        Engine.update(engine, 1000 / 120);
+      }
+      stepGameLogic();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawTable();
+      drawPen(pen1, currentTurn === 1);
+      drawPen(pen2, currentTurn === 2);
+      drawBilliardsAim();
+
+      requestAnimationFrame(loop);
+    }
+
+    pauseBtn.addEventListener('click', () => setPaused(true));
+    resumeBtn.addEventListener('click', () => setPaused(false));
+    pauseModal.addEventListener('click', (e) => {
+      if (e.target === pauseModal) setPaused(false);
+    });
+
+    p1NameInput.addEventListener('input', syncHud);
+    p2NameInput.addEventListener('input', syncHud);
+    modeSelect.addEventListener('change', () => {
+      if (modeSelect.value === 'ai' && p2NameInput.value === 'Player 2') {
+        p2NameInput.value = 'Bot';
+      }
+      resetMatch();
+    });
+    targetSelect.addEventListener('change', syncHud);
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = `Sound: ${soundOn ? 'On' : 'Off'}`;
+    });
+    newMatchBtn.addEventListener('click', () => {
+      setPaused(false);
+      resetMatch();
+    });
+    overlayBtn.addEventListener('click', () => {
+      if (phase === 'match_end') resetMatch();
+      else setupBoard();
+    });
+
+    resetMatch();
+    loop();
+  </script>
+</body>
+</html>
